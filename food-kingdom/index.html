@@ -1,0 +1,569 @@
+<title>餐盤勇者</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: market-stall board on the left (7×7 ring), action + market + exchange stall on the right, plates below. */
+:root {
+  --bg: #eef3ea;          /* 菜園淺綠紙 */
+  --surface: #ffffff;
+  --ink: #22301f;
+  --muted: #5e6d58;
+  --line: #cdd8c6;
+  --accent: #d9503a;      /* 番茄紅 */
+  --accent-ink: #ffffff;
+  --good: #3f8a4c;
+  --bad: #c0392b;
+  --tile-hi: #fff3c4;
+  --font-display: "Huninn", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141b14; --surface: #1e271d; --ink: #e5eddf; --muted: #9db095; --line: #34432f;
+  --accent: #ee6a52; --accent-ink: #1a0f0c; --good: #6cc47a; --bad: #f07b6b; --tile-hi: #4a4321; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141b14; --surface: #1e271d; --ink: #e5eddf; --muted: #9db095; --line: #34432f;
+  --accent: #ee6a52; --accent-ink: #1a0f0c; --good: #6cc47a; --bad: #f07b6b; --tile-hi: #4a4321; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; text-wrap: balance; margin: 0; }
+button { font: inherit; cursor: pointer; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+button:disabled { opacity: .45; cursor: default; }
+input, select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+header.top h1 { font-size: 30px; }
+header.top p { margin: 0; color: var(--muted); }
+
+/* ---------- setup ---------- */
+.setup { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 760px) { .setup { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
+.panel h2 { font-size: 20px; margin-bottom: 10px; }
+.seat { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.seat .av { font-size: 24px; text-align: center; }
+.seat input { width: 100%; min-width: 0; }
+.rules ol { padding-left: 1.3em; margin: 0; display: grid; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font-size: 13px; border-radius: 999px; padding: 2px 10px; border: 1.5px solid currentColor; }
+
+/* ---------- game ---------- */
+.game { display: grid; gap: 18px; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .game { grid-template-columns: minmax(0, 1fr); } }
+.board { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); gap: 4px; aspect-ratio: 1; max-width: 100%; }
+.tile { background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; position: relative; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: 11px; line-height: 1.2; min-width: 0; overflow: hidden; text-align: center; padding: 2px; }
+.tile .ti { font-size: clamp(16px, 4vw, 24px); }
+.tile .tn { color: var(--muted); white-space: nowrap; }
+.tile.corner { background: var(--tile-hi); }
+.tile.landed { outline: 3px solid var(--accent); outline-offset: -1px; }
+.tokens { position: absolute; inset: auto 2px 2px 2px; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; }
+.token { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 2px solid; background: var(--surface); }
+.center { grid-column: 2 / 7; grid-row: 2 / 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 8px; }
+.center .round { color: var(--muted); font-size: 13px; }
+.center .who { font-family: var(--font-display); font-size: clamp(18px, 4.5vw, 26px); }
+.die { width: clamp(52px, 13vw, 76px); aspect-ratio: 1; border-radius: 16px; background: var(--surface); border: 2px solid var(--ink); display: grid; place-items: center;
+  font-family: var(--font-display); font-size: clamp(28px, 7vw, 40px); }
+.die.rolling { animation: wob .5s ease; }
+@keyframes wob { 0%{transform:rotate(0)} 30%{transform:rotate(-18deg) scale(1.1)} 60%{transform:rotate(14deg)} 100%{transform:rotate(0)} }
+@media (prefers-reduced-motion: reduce) { .die.rolling { animation: none; } }
+
+.side { display: grid; gap: 14px; min-width: 0; }
+.action { border-color: var(--accent); }
+.action h3 { font-size: 18px; margin-bottom: 4px; }
+.action p { margin: 4px 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.qopts { display: grid; gap: 8px; margin-top: 10px; }
+.qopts button { text-align: left; }
+.qopts button.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 15%, var(--surface)); }
+.qopts button.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.card { width: 82px; min-height: 100px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); padding: 6px 4px; display: flex; flex-direction: column;
+  align-items: center; gap: 2px; text-align: center; font-size: 12px; line-height: 1.25; color: var(--ink); }
+.card .ci { font-size: 30px; line-height: 1.2; }
+.card .cn { font-weight: 700; font-size: 13px; }
+.card .cc { font-size: 11px; color: var(--muted); }
+.card.junk { border-style: dashed; }
+.card.pick { cursor: pointer; box-shadow: 0 0 0 3px var(--tile-hi); }
+.card.pick:hover { transform: translateY(-2px); }
+.card.sel { box-shadow: 0 0 0 3px var(--accent); }
+.card.dim { opacity: .5; }
+.label { font-size: 12px; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+.log { max-height: 180px; overflow-y: auto; font-size: 13px; display: grid; gap: 3px; }
+.log div { border-bottom: 1px dashed var(--line); padding-bottom: 3px; }
+
+.players { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.pl { border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); padding: 12px; min-width: 0; }
+.pl.now { border-color: var(--accent); border-width: 2.5px; }
+.pl .ph { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pl .ph b { font-family: var(--font-display); font-weight: 400; font-size: 18px; }
+.pl .ph span { color: var(--muted); font-size: 13px; margin-left: auto; }
+.plate { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 8px; border-radius: 999px; border: 2px solid var(--line); }
+.slot { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 20px; border: 2px dashed; min-width: 0; position: relative; }
+.slot.full { border-style: solid; }
+.slot small { position: absolute; bottom: -2px; right: -2px; font-size: 10px; background: var(--surface); border-radius: 6px; padding: 0 3px; }
+.handrow { margin-top: 10px; }
+.handrow .cards .card { width: 74px; min-height: 92px; }
+.hidden-hand { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+.result { text-align: center; display: grid; gap: 12px; justify-items: center; }
+.result h2 { font-size: 34px; }
+.rank { width: min(100%, 460px); display: grid; gap: 6px; }
+.rank div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding: 4px 0; font-variant-numeric: tabular-nums; }
+.factbox { font-size: 13px; color: var(--muted); margin-top: 6px; }
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.GAME_DATA;
+const CAT = Object.fromEntries(D.categories.map(c => [c.id, c]));
+const R = D.rules;
+const app = document.getElementById("app");
+const $ = (s, el = document) => el.querySelector(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let uid = 0;
+const mkFood = f => ({ id: ++uid, ...f });
+const mkJunk = j => ({ id: ++uid, ...j, cat: "junk" });
+
+let S = null; // game state
+let seats = [
+  { name: "你", ai: false }, { name: "電腦小廚", ai: true }, { name: "電腦大廚", ai: true }
+];
+
+/* ================= SETUP ================= */
+function renderSetup() {
+  app.innerHTML = `
+  <header class="top"><h1>🍽️ 餐盤勇者</h1><p>在食物王國收集六大類食物，第一個湊齊均衡餐盤、打敗挑食魔王的人獲勝。</p></header>
+  <div class="setup">
+    <section class="panel">
+      <h2>選玩家（2–4 人）</h2>
+      <div id="seats"></div>
+      <div class="btns">
+        <button id="add" ${seats.length >= 4 ? "disabled" : ""}>＋ 加一位</button>
+        <button id="rm" ${seats.length <= 2 ? "disabled" : ""}>－ 減一位</button>
+        <button class="primary" id="go">開始遊戲</button>
+      </div>
+      <p class="factbox">同一台裝置輪流玩：把「玩家」設給真人，「電腦」由程式代打。</p>
+    </section>
+    <section class="panel rules">
+      <h2>怎麼玩</h2>
+      <ol>
+        <li>輪到你時擲骰子，沿著王國的路走，停在哪一格就做那格的事。</li>
+        <li>🧺 市集挑 1 張・🌾 農場抽 1 張・❓ 答對問題才能從市集挑・🎲 翻事件卡・♻️ 交出 2 張換 1 張・🏃 丟掉零食。</li>
+        <li>每回合可以把手上的食物放上自己的餐盤，每一類放 1 個。</li>
+        <li>零食卡 🍬 不能放上餐盤，只會塞滿手牌（最多 ${R.handLimit} 張）。</li>
+        <li>餐盤六格都滿了，下一回合開始就能挑戰挑食魔王：答對一題就獲勝！</li>
+        <li>${R.maxRounds} 回合內沒人獲勝，餐盤最滿的人贏；同分比零食少。</li>
+      </ol>
+      <div class="chips">${D.categories.map(c => `<span class="chip" style="color:${c.color}">${c.icon} ${c.name}</span>`).join("")}</div>
+    </section>
+  </div>`;
+  const box = $("#seats");
+  box.innerHTML = seats.map((s, i) => `
+    <div class="seat"><span class="av">${D.characters[i].icon}</span>
+      <input id="nm${i}" value="${esc(s.name)}" maxlength="8" aria-label="玩家 ${i + 1} 名字">
+      <select id="ty${i}" aria-label="玩家 ${i + 1} 類型"><option value="h" ${!s.ai ? "selected" : ""}>玩家</option><option value="ai" ${s.ai ? "selected" : ""}>電腦</option></select>
+    </div>`).join("");
+  const sync = () => seats.forEach((s, i) => { s.name = $("#nm" + i).value.trim() || D.characters[i].name; s.ai = $("#ty" + i).value === "ai"; });
+  $("#add").onclick = () => { sync(); seats.push({ name: "電腦" + D.characters[seats.length].name, ai: true }); renderSetup(); };
+  $("#rm").onclick = () => { sync(); seats.pop(); renderSetup(); };
+  $("#go").onclick = () => { sync(); startGame(); };
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+/* ================= GAME STATE ================= */
+function startGame() {
+  const deck = shuffle([...D.foods.map(mkFood), ...Array.from({ length: D.junkInFoodDeck }, (_, i) => mkJunk(D.junk[i % D.junk.length]))]);
+  S = {
+    players: seats.map((s, i) => ({ ...s, ...D.characters[i], name: s.name, pos: 0, hand: [], plate: {}, skip: 0, i })),
+    deck, discard: [],
+    junkPile: shuffle(Array.from({ length: D.junkPileSize }, (_, i) => mkJunk(D.junk[i % D.junk.length]))),
+    events: shuffle([...D.events]), eventDiscard: [],
+    quiz: shuffle([...D.quiz]),
+    market: [], shelf: [],
+    cur: 0, round: 1, die: "🎲", landed: null,
+    action: null, log: [], over: false, sel: []
+  };
+  for (let k = 0; k < R.marketSize; k++) S.market.push(drawSafe());
+  for (let k = 0; k < 3; k++) S.shelf.push(drawFood(true));
+  S.players.forEach(p => { p.hand.push(drawFood(true), drawFood(true)); });
+  log(`遊戲開始！每人先拿 2 張食物卡。`);
+  startTurn();
+}
+const P = () => S.players[S.cur];
+function log(t) { S.log.unshift(t); if (S.log.length > 60) S.log.pop(); }
+function reshuffle() {
+  if (!S.deck.length && S.discard.length) { S.deck = shuffle(S.discard); S.discard = []; log("牌庫抽完了，把棄牌洗回牌庫。"); }
+}
+function drawFood(noJunk = false) {
+  reshuffle();
+  if (!noJunk) return S.deck.pop() || null;
+  const i = S.deck.findLastIndex(c => c.cat !== "junk");
+  return i < 0 ? null : S.deck.splice(i, 1)[0];
+}
+function drawSafe() { return drawFood(true); }
+function drawJunk() {
+  if (!S.junkPile.length) S.junkPile = shuffle(Array.from({ length: D.junkPileSize }, (_, i) => mkJunk(D.junk[i % D.junk.length])));
+  return S.junkPile.pop();
+}
+function refillMarket() {
+  S.market = S.market.filter(Boolean);
+  while (S.market.length < R.marketSize) { const c = drawSafe(); if (!c) break; S.market.push(c); }
+}
+function give(p, c, how) {
+  if (!c) { log(`${p.name}${how}，但沒有牌了。`); return; }
+  p.hand.push(c);
+  log(`${p.name}${how}：${c.icon}${c.name}${c.cat === "junk" ? "（零食）" : ""}`);
+}
+function toss(c) { if (!c) return; if (c.cat === "junk") S.junkPile.unshift(c); else S.discard.push(c); }
+const missing = p => D.categories.filter(c => !p.plate[c.id]).map(c => c.id);
+const plateCount = p => Object.keys(p.plate).length;
+const junkCount = p => p.hand.filter(c => c.cat === "junk").length;
+const canPlate = (p, c) => c.cat !== "junk" && !p.plate[c.cat];
+
+/* ================= TURN FLOW ================= */
+function setAction(a) { S.action = a; render(); if (P().ai && a && a.ai) setTimeout(a.ai, 750); }
+
+function startTurn() {
+  if (S.over) return;
+  const p = P();
+  S.landed = null; S.sel = [];
+  if (p.skip > 0) {
+    p.skip--; log(`${p.name}這回合暫停。`);
+    setAction({ title: `${p.icon} ${p.name}暫停一回合`, text: "休息一下，下回合再出發。", buttons: [["繼續", endTurn, true]], ai: endTurn });
+    return;
+  }
+  if (plateCount(p) === 6) {
+    setAction({ title: `${p.icon} ${p.name}的餐盤完成了！`, text: "要挑戰挑食魔王嗎？答對一題就獲勝；答錯本回合結束。",
+      buttons: [["⚔️ 挑戰魔王", bossFight, true], ["先擲骰", rollPhase]], ai: bossFight });
+    return;
+  }
+  rollPhase();
+}
+function rollPhase() {
+  const p = P();
+  setAction({ title: `${p.icon} 輪到${p.name}`, text: p.ai ? "電腦思考中…" : "擲骰子前進。可以先點手牌把食物放上餐盤。",
+    buttons: [["🎲 擲骰子", roll, true]], ai: roll, plating: true });
+}
+async function roll() {
+  const p = P();
+  const n = 1 + Math.floor(Math.random() * 6);
+  S.die = n; S.action = null; render();
+  const d = $(".die"); if (d) { d.classList.remove("rolling"); void d.offsetWidth; d.classList.add("rolling"); }
+  log(`${p.name}擲出 ${n}。`);
+  for (let k = 0; k < n; k++) {
+    await sleep(170);
+    p.pos = (p.pos + 1) % D.board.length;
+    if (p.pos === 0 && k < n - 1) give(p, drawFood(), "經過王宮，從農場抽到");
+    render();
+  }
+  S.landed = p.pos;
+  await sleep(250);
+  resolveTile(D.board[p.pos]);
+}
+
+function resolveTile(t) {
+  const p = P(), T = D.tiles[t];
+  const head = `${T.icon} ${T.name}`;
+  if (t === "start") { give(p, drawFood(), "停在王宮，從農場抽到"); return afterResolve(); }
+  if (t === "farm") { give(p, drawFood(), "在農場抽到"); return afterResolve(); }
+  if (t === "park") {
+    const j = p.hand.filter(c => c.cat === "junk"); p.hand = p.hand.filter(c => c.cat !== "junk"); j.forEach(toss);
+    log(`${p.name}在運動公園流汗，丟掉 ${j.length} 張零食。`); return afterResolve();
+  }
+  if (t === "market") return pickMarket(head, "從市集挑 1 張食物卡。", afterResolve);
+  if (t === "quiz") return askQuiz(head, ok => ok ? pickMarket("答對了！", "從市集挑 1 張食物卡。", afterResolve) : afterResolve());
+  if (t === "event") return doEvent();
+  if (t === "swap") return doSwap();
+}
+
+function afterResolve() {
+  const p = P();
+  if (p.ai) { aiPlate(p); return endTurn(); }
+  setAction({ title: "整理餐盤", text: "點手上的食物放上餐盤（每類 1 個），好了就結束回合。", buttons: [["結束回合", endTurn, true]], plating: true });
+}
+
+function endTurn() {
+  const p = P();
+  if (p.ai) aiPlate(p);
+  if (p.hand.length > R.handLimit) return trimHand(p);
+  S.cur = (S.cur + 1) % S.players.length;
+  if (S.cur === 0) {
+    S.round++;
+    if (S.round > R.maxRounds) return finish(null);
+  }
+  startTurn();
+}
+
+function trimHand(p) {
+  const over = p.hand.length - R.handLimit;
+  if (p.ai) {
+    for (let k = 0; k < over; k++) { const c = aiWorst(p); p.hand = p.hand.filter(x => x !== c); toss(c); }
+    log(`${p.name}手牌太多，丟掉 ${over} 張。`);
+    return endTurn();
+  }
+  S.sel = [];
+  setAction({ title: "手牌太多了", text: `最多 ${R.handLimit} 張。請點選要丟掉的 ${over} 張牌。`, select: { from: "hand", n: over },
+    buttons: [["丟掉選好的牌", () => {
+      if (S.sel.length !== over) return;
+      p.hand = p.hand.filter(c => !S.sel.includes(c.id) || (toss(c), false));
+      log(`${p.name}丟掉 ${over} 張牌。`); S.sel = []; endTurn();
+    }, true]] });
+}
+
+/* ---------- market / quiz / event / swap ---------- */
+function pickMarket(title, text, then) {
+  const p = P();
+  refillMarket();
+  if (!S.market.length) { log("市集空了。"); return then(); }
+  const take = c => { S.market = S.market.filter(x => x !== c); give(p, c, "從市集挑了"); refillMarket(); then(); };
+  setAction({ title, text, pick: { from: "market", take }, ai: () => take(aiBest(p, S.market)) });
+}
+
+function askQuiz(title, then, boss = false) {
+  const p = P();
+  if (!S.quiz.length) S.quiz = shuffle([...D.quiz]);
+  const q = S.quiz.pop();
+  S.quiz.unshift(q);
+  const answer = i => {
+    const ok = i === q.a;
+    log(`${p.name}${boss ? "挑戰魔王" : "答題"}${ok ? "答對了" : "答錯了"}：${q.q}`);
+    setAction({ title: ok ? "⭕ 答對了！" : "❌ 答錯了", quiz: { q, chosen: i }, text: q.why,
+      buttons: [["繼續", () => then(ok), true]], ai: () => then(ok) });
+  };
+  setAction({ title, quiz: { q }, text: boss ? "答對就能打敗魔王！" : "答對可以從市集挑一張牌。", answer,
+    ai: () => answer(Math.random() < R.aiQuizAccuracy ? q.a : (q.a + 1 + Math.floor(Math.random() * 2)) % 3) });
+}
+
+function bossFight() {
+  askQuiz("👹 挑食魔王出題", ok => {
+    if (ok) return finish(P());
+    log(`魔王說：再練習一下！${P().name}下回合可以再挑戰。`);
+    endTurn();
+  }, true);
+}
+
+function doEvent() {
+  const p = P();
+  if (!S.events.length) { S.events = shuffle(S.eventDiscard); S.eventDiscard = []; }
+  const e = S.events.pop(); S.eventDiscard.push(e);
+  log(`${p.name}翻到事件「${e.name}」`);
+  const done = () => afterResolve();
+  const show = (extra, next = done) => setAction({ title: `${e.icon} ${e.name}`, text: `${e.text}${extra ? " " + extra : ""}`, lesson: e.lesson,
+    buttons: [["好", next, true]], ai: next });
+  switch (e.id) {
+    case "breakfast": give(p, drawFood(), "吃早餐，抽到"); give(p, drawFood(), "吃早餐，抽到"); return show();
+    case "soda": give(p, drawJunk(), "拿到"); return show();
+    case "water": { const j = p.hand.find(c => c.cat === "junk"); if (j) { p.hand = p.hand.filter(c => c !== j); toss(j); log(`${p.name}丟掉 ${j.icon}${j.name}`); } return show(j ? "" : "（你手上沒有零食）"); }
+    case "picky": { if (p.hand.length) { const c = p.hand.splice(Math.floor(Math.random() * p.hand.length), 1)[0]; toss(c); log(`挑食怪搶走${p.name}的 ${c.icon}${c.name}`); return show(`被搶走：${c.icon}${c.name}`); } return show(); }
+    case "lunch": return show("", () => pickMarket("🍱 營養午餐", "從市集挑 1 張。", done));
+    case "latenight": give(p, drawJunk(), "拿到"); p.skip++; return show();
+    case "exercise": {
+      const j = p.hand.filter(c => c.cat === "junk"); p.hand = p.hand.filter(c => c.cat !== "junk"); j.forEach(toss);
+      return show(`丟掉 ${j.length} 張零食。`, () => { if (p.ai) aiPlate(p); rollPhase(); });
+    }
+    case "rainbow": {
+      reshuffle();
+      const i = S.deck.findLastIndex(c => c.cat === "veg" || c.cat === "fruit");
+      give(p, i < 0 ? null : S.deck.splice(i, 1)[0], "找到彩虹蔬果"); return show();
+    }
+    case "leftover": {
+      if (!S.shelf.length) return show("（交換所是空的）");
+      const take = c => { S.shelf = S.shelf.filter(x => x !== c); give(p, c, "從交換所拿了"); done(); };
+      return setAction({ title: `${e.icon} ${e.name}`, text: "從剩食交換所免費挑 1 張。", lesson: e.lesson, pick: { from: "shelf", take }, ai: () => take(aiBest(p, S.shelf)) });
+    }
+    case "share": S.players.forEach(q => give(q, drawFood(true), "分享便當，拿到")); return show();
+    case "phone": p.skip++; return show();
+    case "cook": return show("", () => pickMarket("👨‍🍳 一起煮飯", "從市集挑 1 張，之後再從農場抽 1 張。", () => { give(p, drawFood(), "從農場抽到"); done(); }));
+  }
+  done();
+}
+
+function doSwap() {
+  const p = P();
+  if (p.hand.length < 2 || !S.shelf.length) {
+    log(`${p.name}在剩食交換所，但無法交換。`);
+    return setAction({ title: "♻️ 剩食交換所", text: p.hand.length < 2 ? "手牌不到 2 張，不能交換。" : "交換所是空的。", buttons: [["好", afterResolve, true]], ai: afterResolve });
+  }
+  const exchange = (gives, c) => {
+    p.hand = p.hand.filter(x => !gives.includes(x));
+    gives.forEach(g => { if (g.cat === "junk") S.junkPile.unshift(g); else S.shelf.push(g); });
+    S.shelf = S.shelf.filter(x => x !== c);
+    while (S.shelf.length > 6) S.discard.push(S.shelf.shift());
+    p.hand.push(c);
+    log(`${p.name}交出 ${gives.map(g => g.icon + g.name).join("、")}，換到 ${c.icon}${c.name}`);
+    afterResolve();
+  };
+  if (p.ai) {
+    const need = S.shelf.find(c => missing(p).includes(c.cat) && !p.hand.some(h => h.cat === c.cat));
+    const junkish = p.hand.filter(c => !canPlate(p, c) || p.hand.filter(h => h.cat === c.cat).length > 1);
+    if (need && junkish.length >= 2) return setTimeout(() => exchange(junkish.slice(0, 2), need), 600);
+    log(`${p.name}看了看交換所，決定不換。`);
+    return afterResolve();
+  }
+  S.sel = [];
+  setAction({ title: "♻️ 剩食交換所", text: "先點 2 張手牌交出去，再點交換所的 1 張換回來。也可以不換。", select: { from: "hand", n: 2 },
+    pick: { from: "shelf", take: c => { if (S.sel.length !== 2) return; const g = p.hand.filter(x => S.sel.includes(x.id)); S.sel = []; exchange(g, c); } },
+    buttons: [["不換了", afterResolve]] });
+}
+
+/* ---------- AI ---------- */
+function score(p, c) {
+  if (c.cat === "junk") return -10;
+  if (p.plate[c.cat]) return -1;
+  return p.hand.some(h => h.cat === c.cat) ? 1 : 5 + Math.random();
+}
+function aiBest(p, list) { return [...list].sort((a, b) => score(p, b) - score(p, a))[0]; }
+function aiWorst(p) { return [...p.hand].sort((a, b) => score(p, a) - score(p, b))[0]; }
+function aiPlate(p) {
+  for (const c of [...p.hand]) if (canPlate(p, c)) placeCard(p, c, true);
+}
+function placeCard(p, c, quiet) {
+  p.hand = p.hand.filter(x => x !== c);
+  p.plate[c.cat] = c;
+  log(`${p.name}把 ${c.icon}${c.name} 放上餐盤（${CAT[c.cat].name}）`);
+  if (!quiet) render();
+}
+
+/* ---------- end ---------- */
+function finish(winner) {
+  S.over = true;
+  const ranked = [...S.players].sort((a, b) => plateCount(b) - plateCount(a) || junkCount(a) - junkCount(b));
+  if (!winner) {
+    const top = ranked.filter(p => plateCount(p) === plateCount(ranked[0]) && junkCount(p) === junkCount(ranked[0]));
+    S.winners = top;
+  } else S.winners = [winner];
+  render();
+}
+
+/* ================= RENDER ================= */
+function tilePos(i) {
+  if (i <= 6) return [1, i + 1];
+  if (i <= 12) return [i - 5, 7];
+  if (i <= 18) return [7, 19 - i];
+  return [25 - i, 1];
+}
+function cardHTML(c, cls = "", attrs = "") {
+  const cat = c.cat === "junk" ? null : CAT[c.cat];
+  const col = cat ? cat.color : "var(--muted)";
+  return `<button class="card ${c.cat === "junk" ? "junk" : ""} ${cls}" style="border-color:${col}" title="${esc(c.fact)}" ${attrs}>
+    <span class="ci">${c.icon}</span><span class="cn">${c.name}</span><span class="cc" style="color:${col}">${cat ? cat.name : "零食"}</span></button>`;
+}
+
+function render() {
+  if (!S) return renderSetup();
+  if (S.over) return renderResult();
+  const p = P(), a = S.action || {};
+  const humanTurn = !p.ai;
+  const board = D.board.map((t, i) => {
+    const [r, c] = tilePos(i), T = D.tiles[t];
+    const here = S.players.filter(q => q.pos === i);
+    return `<div class="tile ${i % 6 === 0 ? "corner" : ""} ${S.landed === i ? "landed" : ""}" style="grid-row:${r};grid-column:${c}" title="${T.name}：${T.text}">
+      <span class="ti">${T.icon}</span><span class="tn">${T.name}</span>
+      <div class="tokens">${here.map(q => `<span class="token" style="border-color:${q.color}">${q.icon}</span>`).join("")}</div></div>`;
+  }).join("");
+
+  const pickFrom = humanTurn && a.pick ? a.pick.from : null;
+  const market = S.market.map(c => cardHTML(c, pickFrom === "market" ? "pick" : "", `data-m="${c.id}" ${pickFrom === "market" ? "" : "tabindex=-1"}`)).join("");
+  const shelf = S.shelf.map(c => cardHTML(c, pickFrom === "shelf" ? "pick" : "", `data-s="${c.id}" ${pickFrom === "shelf" ? "" : "tabindex=-1"}`)).join("") || `<span class="factbox">目前是空的</span>`;
+
+  let actionBody = "";
+  if (a.quiz) {
+    const { q, chosen } = a.quiz;
+    actionBody += `<p><b>${q.q}</b></p><div class="qopts">${q.o.map((o, i) => {
+      const cls = chosen === undefined ? "" : i === q.a ? "right" : i === chosen ? "wrong" : "";
+      return `<button data-q="${i}" class="${cls}" ${chosen !== undefined || p.ai ? "disabled" : ""}>${"ABC"[i]}. ${o}</button>`;
+    }).join("")}</div>`;
+  }
+  if (a.text) actionBody += `<p>${a.text}</p>`;
+  if (a.lesson) actionBody += `<p class="factbox">💡 ${a.lesson}</p>`;
+  if (a.buttons && humanTurn) actionBody += `<div class="btns">${a.buttons.map((b, i) => `<button data-b="${i}" class="${b[2] ? "primary" : ""}">${b[0]}</button>`).join("")}</div>`;
+
+  const players = S.players.map(q => {
+    const plate = D.categories.map(c => {
+      const f = q.plate[c.id];
+      return `<div class="slot ${f ? "full" : ""}" style="border-color:${c.color}" title="${c.name}${f ? "：" + f.name : "（空）"}">${f ? f.icon : `<span style="color:${c.color};font-size:13px">${c.short}</span>`}</div>`;
+    }).join("");
+    const showHand = !q.ai;
+    const isMe = q === p && humanTurn;
+    const hand = showHand ? `<div class="handrow"><div class="label">手牌 ${q.hand.length}/${R.handLimit}</div><div class="cards">${q.hand.map(c => {
+      let cls = "";
+      if (isMe && a.select && a.select.from === "hand") cls = S.sel.includes(c.id) ? "pick sel" : "pick";
+      else if (isMe && a.plating && canPlate(q, c)) cls = "pick";
+      else if (isMe && a.plating) cls = "dim";
+      return cardHTML(c, cls, isMe ? `data-h="${c.id}"` : "tabindex=-1");
+    }).join("") || `<span class="factbox">沒有手牌</span>`}</div></div>`
+      : `<div class="hidden-hand">手牌 ${q.hand.length} 張（零食 ${junkCount(q)}）</div>`;
+    return `<section class="pl ${q === p ? "now" : ""}"><div class="ph"><span style="font-size:24px">${q.icon}</span><b>${esc(q.name)}</b><span>${q.ai ? "電腦" : "玩家"} · 餐盤 ${plateCount(q)}/6${q.skip ? " · 暫停" : ""}</span></div>
+      <div class="plate">${plate}</div>${hand}</section>`;
+  }).join("");
+
+  app.innerHTML = `
+  <header class="top"><h1>🍽️ 餐盤勇者</h1><p>第 ${S.round} / ${R.maxRounds} 回合</p></header>
+  <div class="game">
+    <div class="board">${board}
+      <div class="center"><div class="round">第 ${S.round} 回合</div><div class="who">${p.icon} ${esc(p.name)}</div><div class="die">${S.die}</div>
+      <div class="factbox">牌庫 ${S.deck.length} · 棄牌 ${S.discard.length}</div></div>
+    </div>
+    <div class="side">
+      <section class="panel action">${a.title ? `<h3>${a.title}</h3>` : `<h3>${p.icon} ${esc(p.name)}移動中…</h3>`}${actionBody}</section>
+      <section class="panel"><div class="label">🧺 市集</div><div class="cards">${market}</div></section>
+      <section class="panel"><div class="label">♻️ 剩食交換所</div><div class="cards">${shelf}</div></section>
+      <section class="panel"><div class="label">冒險紀錄</div><div class="log">${S.log.map(l => `<div>${esc(l)}</div>`).join("")}</div></section>
+    </div>
+  </div>
+  <div class="players">${players}</div>
+  <div class="btns"><button id="quit">回到選單</button></div>`;
+
+  // wire
+  $("#quit").onclick = () => { S = null; render(); };
+  if (!humanTurn) return;
+  app.querySelectorAll("[data-b]").forEach(b => b.onclick = () => a.buttons[+b.dataset.b][1]());
+  app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => a.answer && a.answer(+b.dataset.q));
+  if (pickFrom === "market") app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => a.pick.take(S.market.find(c => c.id === +b.dataset.m)));
+  if (pickFrom === "shelf") app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => a.pick.take(S.shelf.find(c => c.id === +b.dataset.s)));
+  app.querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
+    const c = p.hand.find(x => x.id === +b.dataset.h);
+    if (a.select && a.select.from === "hand") {
+      if (S.sel.includes(c.id)) S.sel = S.sel.filter(x => x !== c.id);
+      else if (S.sel.length < a.select.n) S.sel.push(c.id);
+      return render();
+    }
+    if (a.plating && canPlate(p, c)) {
+      placeCard(p, c);
+      if (plateCount(p) === 6) log(`${p.name}的均衡餐盤完成！下回合可以挑戰魔王。`);
+      render();
+    }
+  });
+}
+
+function renderResult() {
+  const w = S.winners;
+  const ranked = [...S.players].sort((a, b) => w.includes(b) - w.includes(a) || plateCount(b) - plateCount(a) || junkCount(a) - junkCount(b));
+  const byBoss = w.length === 1 && plateCount(w[0]) === 6 && S.round <= R.maxRounds;
+  const facts = shuffle([...D.foods]).slice(0, 3);
+  app.innerHTML = `
+  <header class="top"><h1>🍽️ 餐盤勇者</h1></header>
+  <section class="panel result">
+    <div style="font-size:64px">${w.map(x => x.icon).join(" ")}</div>
+    <h2>${w.map(x => esc(x.name)).join("、")} 獲勝！</h2>
+    <p data-round="${Math.min(S.round, R.maxRounds)}" data-boss="${byBoss ? 1 : 0}">${byBoss ? `第 ${S.round} 回合湊齊六大類食物的均衡餐盤，打敗了挑食魔王。` : `${R.maxRounds} 回合結束，餐盤最滿的人獲勝。`}</p>
+    <div class="rank">${ranked.map((p, i) => `<div><span>${i + 1}. ${p.icon} ${esc(p.name)}</span><span>餐盤 ${plateCount(p)}/6 · 零食 ${junkCount(p)}</span></div>`).join("")}</div>
+    <div class="factbox">${facts.map(f => `${f.icon} ${f.name}：${f.fact}`).join("<br>")}</div>
+    <div class="btns"><button class="primary" id="again">再玩一局</button><button id="menu">回到選單</button></div>
+  </section>`;
+  $("#again").onclick = () => startGame();
+  $("#menu").onclick = () => { S = null; render(); };
+}
+
+render();
+})();
+</script>
